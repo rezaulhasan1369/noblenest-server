@@ -16,7 +16,7 @@ import fs from 'node:fs';
 const STATE = '.vercel-release.json';
 const command = process.argv[2];
 const need = name => { if (!process.env[name]) { console.error(`Missing ${name}`); process.exit(2); } return process.env[name]; };
-const vercel = args => { const r = spawnSync('npx', ['--yes', 'vercel', ...args], { encoding: 'utf8', shell: process.platform === 'win32' }); if (r.status !== 0) { console.error((r.stderr || r.stdout || '').split('\n').slice(-6).join('\n')); process.exit(r.status || 1); } return r.stdout.trim(); };
+const vercel = (args, both = false) => { const r = spawnSync('npx', ['--yes', 'vercel', ...args], { encoding: 'utf8', shell: process.platform === 'win32' }); if (r.status !== 0) { console.error((r.stderr || r.stdout || '').split('\n').slice(-6).join('\n')); process.exit(r.status || 1); } return both ? `${r.stdout}\n${r.stderr}` : r.stdout.trim(); };
 const git = (...a) => spawnSync('git', a, { encoding: 'utf8' }).stdout.trim();
 const load = () => JSON.parse(fs.readFileSync(STATE, 'utf8'));
 const save = s => fs.writeFileSync(STATE, JSON.stringify(s, null, 2));
@@ -40,7 +40,7 @@ if (command === 'stage') {
   if (git('status', '--porcelain')) { console.error('Refusing to stage: working tree is not clean.'); process.exit(2); }
   const commit = git('rev-parse', '--short', 'HEAD');
   const prod = checks().productionAlias;
-  const rollback = vercel(['inspect', prod]).match(/\bid\s+(dpl_\w+)/)?.[1];
+  const rollback = vercel(['inspect', prod], true).match(/\bid\s+(dpl_\w+)/)?.[1];
   if (!rollback) { console.error('Could not identify the current production deployment (rollback target).'); process.exit(2); }
   const url = vercel(['deploy', '--prod', '--skip-domain', '--yes', '--meta', `commit=${commit}`, '--meta', 'release=staged']).split('\n').pop();
   save({ commit, rollback, candidate: url, verified: false });
