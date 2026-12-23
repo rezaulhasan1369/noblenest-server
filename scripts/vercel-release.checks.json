@@ -1,0 +1,10 @@
+{
+  "productionAlias": "https://noblenest-server.vercel.app",
+  "checks": [
+    { "name": "liveness", "path": "/api/health", "status": [200], "contains": "ok" },
+    { "name": "database ping + bounded read", "path": "/api/health/db", "status": [200], "contains": "\"database\":\"connected\"" },
+    { "name": "public events read is database-backed", "path": "/api/events/upcoming", "status": [200], "contains": "events" },
+    { "name": "protected route rejects anonymous callers", "path": "/api/events/mine", "status": [401] },
+    { "name": "unknown path is a clean 404", "path": "/nope", "status": [404], "notContains": "MongoServerError" }
+  ]
+}

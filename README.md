@@ -326,3 +326,24 @@ require separate owner-approved verification before production use.
 **Deploy (backend first).** From a clean checkout: `npm ci && npm test && npm run check`, then `vercel deploy --prod` for the `noblenest-server` project, then verify `/api/health` and `/api/health/db` before deploying the web project. A READY deployment alone is not evidence of database connectivity.
 
 **Rollback.** Vercel: promote the previous deployment (`vercel rollback` / dashboard). Full rollback to Render: set the web project's `NEXT_PUBLIC_API_BASE_URL` and `AUTH_JWT_AUDIENCE` back to the Render API origin and redeploy; the Render services keep running unchanged.
+
+### Local development and known limitations
+
+- Local: `npm ci`, copy `.env.example` to `.env`, set `MONGODB_URI` (a MongoDB **replica set**; the lifecycle code uses transactions) and `MONGODB_DB_NAME=noblenest`, then `npm start`. Tests: `npm test` (100 tests; they bind fetch-safe ports through `test-support/listen.js`).
+- Joining an event fails closed with HTTP 503 until the unique `eventId + userId` index on `nn_event_participants` exists (see `npm run participation:indexes:plan`). Creating it in Atlas is an owner-approved production change; this repository never creates indexes automatically.
+- The `dev/r5-maintenance-gate` mutation gate is intentionally **not** part of this branch: it constructs closed with no reopen path and would block every event write.
+- First request after idle can take a second or two (function cold start plus Atlas connection); there is no keep-alive traffic by design.
+
+### Staged release procedure (no production outage)
+
+Never run a bare `vercel deploy --prod` against a working service: a broken build or a missing environment variable would replace the live version immediately (this is what caused a ~4 minute `/api/health` outage during the first migration). Use `scripts/vercel-release.mjs` instead; it stages a candidate **without** moving the production alias, verifies it, and promotes only after it passes.
+
+```
+export VERCEL_ORG_ID=<team id> VERCEL_PROJECT_ID=<noblenest-server project id> RELEASE_CHECKS=scripts/vercel-release.checks.json
+node scripts/vercel-release.mjs stage      # clean tree required; deploys --prod --skip-domain; records the rollback deployment id
+node scripts/vercel-release.mjs verify     # checks /api/health, /api/health/db, a public database-backed read and an anonymous-401 route
+node scripts/vercel-release.mjs promote    # refuses unless verify passed; re-checks the live alias afterwards
+node scripts/vercel-release.mjs rollback   # promotes the recorded previous deployment
+```
+
+Candidate URLs are behind Vercel Deployment Protection. `verify` can call them only when the owner supplies a bypass secret in `VERCEL_AUTOMATION_BYPASS_SECRET` (create it deliberately in the Vercel dashboard and revoke it afterwards); without it, check `vercel inspect <candidate>` for READY and rely on the post-promotion alias checks plus `rollback`. Required runtime variables are listed above. Deploy order is always backend first, then frontend.
