@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
 import { createApp } from '../src/express-app.js';
 import { createEventRepository } from '../src/event-repository.js';
+import { listenOnFetchSafePort } from '../test-support/listen.js';
 
 const now = new Date('2030-01-01T00:00:00.000Z');
 const config = { origins: ['http://localhost:3000'] };
@@ -42,8 +43,7 @@ function collection(documents = []) {
   };
 }
 async function serve(t, repository, authorization) {
-  const server = createApp(config, authorization, repository).listen(0, '127.0.0.1');
-  await new Promise(resolve => server.once('listening', resolve));
+  const server = await listenOnFetchSafePort(createApp(config, authorization, repository));
   t.after(() => new Promise(resolve => server.close(resolve)));
   return (path, options) => fetch(`http://127.0.0.1:${server.address().port}${path}`, options);
 }

@@ -10,6 +10,7 @@ import { bearerAuthorization, createTokenVerifier } from '../src/authorization.j
 import { createEventRepository } from '../src/event-repository.js';
 import { EventDataError } from '../src/event-model.js';
 import { createParticipationRepository, PARTICIPATION_COLLECTION_NAME, PARTICIPATION_INDEXES } from '../src/participation-repository.js';
+import { listenOnFetchSafePort } from '../test-support/listen.js';
 
 const clock = new Date('2030-01-01T00:00:00.000Z');
 const jwtConfig = { issuer: 'https://client.example.invalid', audience: 'https://api.example.invalid' };
@@ -60,8 +61,7 @@ async function setup(t, options = {}) {
   const sessions = new Map([['session-owner', 'owner'], ['session-other', 'other']]);
   const verifier = createTokenVerifier(jwtConfig, key.publicKey, async (sid, sub) => sessions.get(sid) === sub);
   const authorization = options.noAuth ? undefined : { middleware: bearerAuthorization(verifier) };
-  const server = createApp({ origins: [jwtConfig.issuer] }, authorization, createEventRepository(store.events), repository).listen(0, '127.0.0.1');
-  await once(server, 'listening'); t.after(() => new Promise(resolve => server.close(resolve)));
+  const server = await listenOnFetchSafePort(createApp({ origins: [jwtConfig.issuer] }, authorization, createEventRepository(store.events), repository)); t.after(() => new Promise(resolve => server.close(resolve)));
   const base = `http://127.0.0.1:${server.address().port}`;
   async function mint(patch = {}, signingKey = key.privateKey) {
     const seconds = Math.floor(Date.now() / 1000);

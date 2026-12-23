@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/express-app.js';
 import { readConfig } from '../src/config.js';
+import { listenOnFetchSafePort } from '../test-support/listen.js';
 const baseEnv = { NODE_ENV: 'test', CLIENT_ORIGIN: 'http://localhost:3000' };
 test('environment validation', () => {
   for (const patch of [{ PORT: '0' }, { PORT: 'abc' }, { NODE_ENV: 'unknown' }, { CLIENT_ORIGIN: '*' }, { CLIENT_ORIGIN: 'https://example.com/' }, { MONGODB_URI: 'invalid', MONGODB_DB_NAME: 'test' }, { MONGODB_URI: 'mongodb://localhost:27017' }, { NODE_ENV: 'production', CLIENT_ORIGIN: 'https://example.com' }, { NODE_ENV: 'production', CLIENT_ORIGIN: 'http://example.com' }]) {
@@ -11,8 +12,7 @@ test('environment validation', () => {
   assert.doesNotThrow(() => readConfig({ ...baseEnv, NODE_ENV: 'production', CLIENT_ORIGIN: 'https://example.com', MONGODB_URI: 'mongodb://localhost:27017', MONGODB_DB_NAME: 'test' }));
 });
 test('HTTP health, CORS, security headers, limits and safe errors', async t => {
-  const server = createApp(readConfig(baseEnv)).listen(0, '127.0.0.1');
-  await new Promise(resolve => server.once('listening', resolve));
+  const server = await listenOnFetchSafePort(createApp(readConfig(baseEnv)));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const url = `http://127.0.0.1:${server.address().port}`;
   const health = await fetch(`${url}/api/health`, { headers: { Origin: baseEnv.CLIENT_ORIGIN } });

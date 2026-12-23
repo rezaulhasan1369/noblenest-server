@@ -5,6 +5,7 @@ import { generateKeyPair, SignJWT } from 'jose';
 import { createApp } from '../src/express-app.js';
 import { bearerAuthorization, createTokenVerifier } from '../src/authorization.js';
 import { createEventRepository } from '../src/event-repository.js';
+import { listenOnFetchSafePort } from '../test-support/listen.js';
 
 const jwtConfig = { issuer: 'https://client.example.invalid', audience: 'https://api.example.invalid' };
 const now = new Date('2030-01-01T00:00:00.000Z');
@@ -47,8 +48,7 @@ async function setup(t, { documents = [], repository: suppliedRepository, overri
   const collection = new Collection(documents);
   const repository = overrideRepository ? suppliedRepository : createEventRepository(collection, { now: () => now });
   const authorization = noAuth ? undefined : { middleware: bearerAuthorization(verify) };
-  const server = createApp({ origins: [jwtConfig.issuer] }, authorization, repository).listen(0, '127.0.0.1');
-  await new Promise(resolve => server.once('listening', resolve));
+  const server = await listenOnFetchSafePort(createApp({ origins: [jwtConfig.issuer] }, authorization, repository));
   t.after(() => new Promise(resolve => server.close(resolve)));
   async function mint(patch = {}, signingKey = key.privateKey) {
     const seconds = Math.floor(Date.now() / 1000);

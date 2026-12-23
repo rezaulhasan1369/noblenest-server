@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { createEventStore } from '../src/event-store.js';
 import { createRuntime } from '../src/runtime.js';
+import { listenOnFetchSafePort } from '../test-support/listen.js';
 
 const config = { nodeEnv: 'test', mongoUri: 'mongodb://unused.invalid', dbName: 'noblenest', origins: ['http://localhost:3000'] };
 
@@ -57,7 +58,7 @@ test('isolated runtime starts normally without database access and closes gracef
     eventStoreFactory: () => ({ repository: { async listUpcomingEvents() { return []; } }, close: async () => { closed++; } }),
     authorizationFactory: () => ({ close: async () => { closed++; } }),
   });
-  const server = runtime.app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const server = await listenOnFetchSafePort(runtime.app);
   t.after(async () => { await new Promise(resolve => server.close(resolve)); await runtime.close(); });
   const base = `http://127.0.0.1:${server.address().port}`;
   assert.equal((await fetch(`${base}/api/health`)).status, 200);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPair, SignJWT } from 'jose';
 import { createTokenVerifier, readAuthConfig, bearerAuthorization, requireOwnership, trustedCreatorEmail } from '../src/authorization.js';
 import { createApp } from '../src/express-app.js';
+import { listenOnFetchSafePort } from '../test-support/listen.js';
 
 const config = { issuer: 'http://127.0.0.1:3000', audience: 'http://127.0.0.1:5001' };
 test('creator email comes only from matching active session and account records', async () => {
@@ -37,7 +38,7 @@ test('JWT rejects forged, expired, malformed, wrong issuer/audience/scope/subjec
 });
 test('HTTP authorization ignores browser-supplied identity and safely rejects invalid credentials', async t => {
   const app = createApp({ origins: ['http://127.0.0.1:3000'] }, { middleware: bearerAuthorization(async () => { throw Error('private driver details'); }) });
-  const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve)); t.after(() => new Promise(resolve => server.close(resolve)));
+  const server = await listenOnFetchSafePort(app); t.after(() => new Promise(resolve => server.close(resolve)));
   for (const headers of [{}, { authorization: 'Bearer forged', 'x-user-id': 'owner' }, { authorization: 'Basic credentials' }]) {
     const result = await fetch(`http://127.0.0.1:${server.address().port}/api/authz/me?userId=owner`, { headers });
     assert.equal(result.status, 401); assert.deepEqual(await result.json(), { error: 'Authentication required' });

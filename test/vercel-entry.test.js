@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { listenOnFetchSafePort } from '../test-support/listen.js';
 
 // Fixture-only environment: no database, no credentials, no network.
 Object.assign(process.env, { VERCEL: '1', NODE_ENV: 'test', CLIENT_ORIGIN: 'https://client.example' });
@@ -14,8 +15,7 @@ test('on Vercel src/server.js exports a callable Express handler and never liste
 });
 
 test('the exported handler serves health, and the database check fails closed without configuration', async t => {
-  const server = http.createServer(app);
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => new Promise(resolve => server.close(resolve)));
+  const server = await listenOnFetchSafePort(app); t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   assert.equal((await fetch(base + '/api/health')).status, 200);
   assert.equal((await fetch(base + '/api/health/db')).status, 503);
