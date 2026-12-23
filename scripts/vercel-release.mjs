@@ -42,7 +42,9 @@ if (command === 'stage') {
   const prod = checks().productionAlias;
   const rollback = vercel(['inspect', prod], true).match(/\bid\s+(dpl_\w+)/)?.[1];
   if (!rollback) { console.error('Could not identify the current production deployment (rollback target).'); process.exit(2); }
-  const url = vercel(['deploy', '--prod', '--skip-domain', '--yes', '--meta', `commit=${commit}`, '--meta', 'release=staged']).split('\n').pop();
+  const out = vercel(['deploy', '--prod', '--skip-domain', '--yes', '--meta', `commit=${commit}`, '--meta', 'release=staged'], true);
+  const url = [...out.matchAll(/https:\/\/[a-z0-9-]+\.vercel\.app/g)].map(m => m[0]).filter(u => u !== prod).pop();
+  if (!url) { console.error('Deployment finished but no candidate URL was found; list deployments in the dashboard.'); process.exit(2); }
   save({ commit, rollback, candidate: url, verified: false });
   console.log(`candidate ${url}\ncommit ${commit}\nrollback target ${rollback}\nproduction alias unchanged: ${prod}`);
 } else if (command === 'verify') {
