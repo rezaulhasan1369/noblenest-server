@@ -5,8 +5,9 @@ import { createEventRouter } from './event-routes.js';
 import { createEventWriteRouter } from './event-write-routes.js';
 import { createOwnedEventRouter } from './event-owned-routes.js';
 import { createParticipationRouter } from './participation-routes.js';
+import { createDatabaseHealth } from './db-health.js';
 
-export function createApp(config, authorization, eventRepository, participationRepository) {
+export function createApp(config, authorization, eventRepository, participationRepository, databasePing) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -27,6 +28,7 @@ export function createApp(config, authorization, eventRepository, participationR
   app.get('/api/health', (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ status: 'ok' });
   });
+  app.get('/api/health/db', createDatabaseHealth(databasePing));
   const authenticate = authorization?.middleware || ((_req, res) => res.status(503).json({ error: 'Authentication is not configured' }));
   app.get('/api/authz/me', authenticate, (req, res) => res.json({ subject: req.auth.subject, scopes: req.auth.scopes }));
   // Static authenticated /mine must resolve before the public /:id handler.

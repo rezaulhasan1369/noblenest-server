@@ -28,6 +28,7 @@ export function createEventStore(config, { Client = MongoClient } = {}) {
   return Object.freeze({
     repository,
     participationRepository,
+    async ping() { await database.command({ ping: 1 }); await events.findOne({}, { projection: { _id: 1 } }); },
     close() { return closing ??= Promise.resolve().then(() => client.close()); },
   });
 }
