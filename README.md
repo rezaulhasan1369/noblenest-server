@@ -1,6 +1,6 @@
 # NobleNest API
 
-Social development event CRUD, private ownership listings and participation. Client repository: https://github.com/rezaulhasan1369/noblenest-client ; server repository: https://github.com/rezaulhasan1369/noblenest-server . Official API: https://noblenest-api.onrender.com . Official website: https://noblenest-web.onrender.com . Both services are deployed on Render Free in Singapore; Vercel is retained as a frontend rollback fallback.
+Social development event CRUD, private ownership listings and participation. Client repository: https://github.com/rezaulhasan1369/noblenest-client ; server repository: https://github.com/rezaulhasan1369/noblenest-server . Official API: https://noblenest-server.vercel.app . Official website: https://noblenest-client.vercel.app . Both are deployed on Vercel (region `sin1`) with MongoDB Atlas; the earlier Render Free services are kept only as a rollback fallback until their retirement is approved.
 
 ### Creator email (D5)
 
@@ -22,9 +22,9 @@ Health returns only `{ "status": "ok" }`; it is liveness, not database readiness
 Database readiness is an operator-only CLI command with a bounded connection/ping,
 generic output and nonzero exit on failure. Run it only from an approved operator
 environment after securely supplying the intended database configuration. The
-current Render Free service does not provide shell access. An operator-machine
+deployed service offers no shell. An operator-machine
 ping proves that machine's connectivity, not the deployed service's connectivity;
-use deployed database-backed application reads for the latter. There is no public readiness endpoint.
+use deployed database-backed application reads for the latter. Public routes: `GET /` returns a static, sanitized "service ready" message (it makes no claim about dependencies); `GET /api/health/db` performs a real ping and bounded read and is the only route that reports database state (see the Vercel section).
 Health does not need a database connection; event reads use MongoDB lazily.
 
 `CLIENT_ORIGIN` is a comma-separated list of exact origins without trailing slashes.
@@ -45,9 +45,9 @@ Required environment-variable names, without credential values:
 
 Configure all three authentication URLs together. Locally, issuer is the frontend origin http://127.0.0.1:3000, audience is http://127.0.0.1:5000, and JWKS is the frontend origin followed by /api/auth/jwks. Use the same audience on the client. Both services must use the same database and exact database-name spelling.
 
-In production, issuer is https://noblenest-web.onrender.com, audience is https://noblenest-api.onrender.com, and JWKS is the issuer followed by /api/auth/jwks. CORS includes the Render frontend and preserves both previously approved Vercel origins. JWT verification accepts one configured issuer; Vercel is a rollback fallback, not simultaneous authenticated failover.
+In production, issuer is https://noblenest-client.vercel.app, audience is https://noblenest-server.vercel.app, and JWKS is the issuer followed by /api/auth/jwks. CORS allows only the Vercel frontend origin. JWT verification accepts one configured issuer, so the Render services are a manual rollback (see Rollback below), not simultaneous authenticated failover.
 
-Atlas uses the existing restricted access list, including Render Singapore ranges 74.220.52.0/24 and 74.220.60.0/24. No unrestricted Atlas rule is required. Network rules, database users and indexes require separate owner authorization to change.
+The Atlas access list contains the owner's address, the Render Singapore ranges 74.220.52.0/24 and 74.220.60.0/24 (rollback services only) and `0.0.0.0/0`, which Vercel Hobby needs because it has no fixed egress addresses (owner-approved 2026-12-23). Access is therefore gated by credentials, TLS and least-privilege users, not by network location. Network rules, database users and indexes require separate owner authorization to change.
 
 Production deployments, public database-backed reads, CORS, guest authorization and JWKS checks have passed. The owner reports browser authentication acceptance at 9/9 PASS, including email/password, Google OAuth, refresh and logout. The existing local backend test result is 78/78 PASS. Complete live event-management and participation acceptance remains pending approved QA data and two-account checks. Health is liveness only.
 
@@ -305,7 +305,7 @@ Tests use signed JWT fixtures and BSON-aware doubles; no live Atlas operation is
 performed. Actual Atlas index enforcement, permissions and aggregation behavior
 require separate owner-approved verification before production use.
 
-## Vercel deployment (migration candidate; Render retained for rollback)
+## Vercel deployment (production; Render kept only as a rollback until retirement is approved)
 
 | Item | Value |
 |---|---|
