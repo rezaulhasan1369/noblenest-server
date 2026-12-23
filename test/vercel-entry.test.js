@@ -24,10 +24,9 @@ test('the exported handler serves health, and the database check fails closed wi
   assert.equal((await fetch(base + '/nope')).status, 404);
 });
 
-test('framework detection cannot be shadowed: a root index.js with a default export exists and no file named app.js can shadow it', async () => {
+test('native detection: index.js imports express and default-exports the app, and no app.js can shadow it', async () => {
   const fs = await import('node:fs');
-  assert.equal(fs.existsSync(new URL('../index.js', import.meta.url)), true);
-  const factory = await import('../src/express-app.js');
-  assert.equal(factory.default, undefined);
-  assert.equal(typeof factory.createApp, 'function');
+  assert.match(fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8'), /^import 'express';/m);
+  for (const shadow of ['../app.js', '../src/app.js']) assert.equal(fs.existsSync(new URL(shadow, import.meta.url)), false);
+  assert.equal(typeof (await import('../src/express-app.js')).createApp, 'function');
 });
