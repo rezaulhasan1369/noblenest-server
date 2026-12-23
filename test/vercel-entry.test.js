@@ -6,7 +6,7 @@ import http from 'node:http';
 Object.assign(process.env, { VERCEL: '1', NODE_ENV: 'test', CLIENT_ORIGIN: 'https://client.example' });
 for (const key of ['MONGODB_URI', 'MONGODB_DB_NAME', 'AUTH_JWT_ISSUER', 'AUTH_JWT_AUDIENCE', 'AUTH_JWKS_URL']) delete process.env[key];
 const signalsBefore = ['SIGTERM', 'SIGINT'].map(s => process.listenerCount(s));
-const { default: app } = await import('../src/server.js');
+const { default: app } = await import('../index.js');
 
 test('on Vercel src/server.js exports a callable Express handler and never listens or hooks signals', () => {
   assert.equal(typeof app, 'function');
@@ -22,4 +22,12 @@ test('the exported handler serves health, and the database check fails closed wi
   assert.equal((await fetch(base + '/api/events')).status, 503);
   assert.equal((await fetch(base + '/api/authz/me')).status, 503);
   assert.equal((await fetch(base + '/nope')).status, 404);
+});
+
+test('framework detection cannot be shadowed: a root index.js with a default export exists and src/app.js is only a factory', async () => {
+  const fs = await import('node:fs');
+  assert.equal(fs.existsSync(new URL('../index.js', import.meta.url)), true);
+  const factory = await import('../src/app.js');
+  assert.equal(factory.default, undefined);
+  assert.equal(typeof factory.createApp, 'function');
 });
