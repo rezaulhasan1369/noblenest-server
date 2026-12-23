@@ -1,6 +1,7 @@
 {
   "productionAlias": "https://noblenest-server.vercel.app",
   "checks": [
+    { "name": "public root reports service readiness", "path": "/", "status": [200], "contains": "NobleNest service ready", "notContains": "database" },
     { "name": "liveness", "path": "/api/health", "status": [200], "contains": "ok" },
     { "name": "database ping + bounded read", "path": "/api/health/db", "status": [200], "contains": "\"database\":\"connected\"" },
     { "name": "public events read is database-backed", "path": "/api/events/upcoming", "status": [200], "contains": "events" },

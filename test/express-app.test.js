@@ -11,6 +11,24 @@ test('environment validation', () => {
   assert.equal(readConfig(baseEnv).port, 5000);
   assert.doesNotThrow(() => readConfig({ ...baseEnv, NODE_ENV: 'production', CLIENT_ORIGIN: 'https://example.com', MONGODB_URI: 'mongodb://localhost:27017', MONGODB_DB_NAME: 'test' }));
 });
+test('public root is a static sanitized readiness message; unknown routes stay 404', async t => {
+  const server = await listenOnFetchSafePort(createApp(readConfig(baseEnv)));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const root = await fetch(`${url}/`);
+  assert.equal(root.status, 200);
+  const body = await root.json();
+  assert.deepEqual(body, { message: 'NobleNest service ready.' });
+  assert.equal(root.headers.get('cache-control'), 'no-store');
+  assert.equal(root.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(root.headers.get('x-powered-by'), null);
+  assert.doesNotMatch(JSON.stringify(body), /database|mongo|atlas|cluster|vercel|render|version|env/i);
+  assert.equal((await fetch(`${url}/`, { method: 'POST' })).status, 404);
+  assert.equal((await fetch(`${url}/nope`)).status, 404);
+  assert.equal((await fetch(`${url}/api`)).status, 404);
+  assert.equal((await fetch(`${url}/api/health`)).status, 200);
+});
+
 test('HTTP health, CORS, security headers, limits and safe errors', async t => {
   const server = await listenOnFetchSafePort(createApp(readConfig(baseEnv)));
   t.after(() => new Promise(resolve => server.close(resolve)));

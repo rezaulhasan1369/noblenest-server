@@ -25,6 +25,11 @@ export function createApp(config, authorization, eventRepository, participationR
   })));
   app.use(express.json({ limit: '16kb' }));
   app.use(express.urlencoded({ extended: false, limit: '16kb' }));
+  // Public liveness root. Static and sanitized: it says the service is up, not that dependencies are healthy
+  // (database readiness is only reported by /api/health/db, which actually pings the database).
+  app.get('/', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ message: 'NobleNest service ready.' });
+  });
   app.get('/api/health', (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ status: 'ok' });
   });
