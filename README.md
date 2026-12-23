@@ -304,3 +304,25 @@ responses still apply.
 Tests use signed JWT fixtures and BSON-aware doubles; no live Atlas operation is
 performed. Actual Atlas index enforcement, permissions and aggregation behavior
 require separate owner-approved verification before production use.
+
+## Vercel deployment (migration candidate; Render retained for rollback)
+
+| Item | Value |
+|---|---|
+| API (Vercel project `noblenest-server`) | https://noblenest-server.vercel.app |
+| Web (Vercel project `noblenest-client`) | https://noblenest-client.vercel.app |
+| Repositories | https://github.com/rezaulhasan1369/noblenest-server , https://github.com/rezaulhasan1369/noblenest-client |
+| Rollback target | the existing Render services `noblenest-api` / `noblenest-web` (not retired until the owner approves) |
+
+**Architecture.** Native Express on Vercel (Node 24.x, Fluid Compute, region `sin1`). The root `index.js` imports `express` and default-exports the app built by `src/server.js`; **do not add a file named `app.js` or `src/app.js`** because Vercel's framework detection would select it (the factory therefore lives in `src/express-app.js`). Locally and on Render `src/server.js` still binds `PORT` and handles SIGTERM exactly as before. MongoDB clients are created once per instance (pool 5, 5 s server-selection timeout) and reused.
+
+**Health.** `GET /api/health` is process liveness. `GET /api/health/db` performs a real `ping` plus a bounded read and returns `{status:"ok"}` or HTTP 503 with a coarse `reason` (`database-authentication`, `dns-resolution`, `tls-or-network-access`, `network-access-or-timeout`, `unknown`); it never returns URIs, credentials or driver text.
+
+**Atlas network access.** Vercel Hobby has no fixed outbound IP addresses. The Atlas project for this application must allow Vercel, which means an `0.0.0.0/0` access-list entry alongside the existing Render ranges (owner-approved 2026-12-23). The database password, TLS and the least-privilege database user are then the only gate: use a database-scoped user with a strong random password and never reuse another project's credentials. A `tls-or-network-access` reason from `/api/health/db` means the Atlas access list is still blocking Vercel.
+
+**Environment variable names (values only in Vercel / local `.env`, never in Git).**
+`NODE_ENV`, `MONGODB_URI`, `MONGODB_DB_NAME` (must be `noblenest`), `CLIENT_ORIGIN` (the web origin, https, no wildcard), `AUTH_JWT_ISSUER` (the web origin), `AUTH_JWT_AUDIENCE` (this API origin), `AUTH_JWKS_URL` (`<issuer>/api/auth/jwks`).
+
+**Deploy (backend first).** From a clean checkout: `npm ci && npm test && npm run check`, then `vercel deploy --prod` for the `noblenest-server` project, then verify `/api/health` and `/api/health/db` before deploying the web project. A READY deployment alone is not evidence of database connectivity.
+
+**Rollback.** Vercel: promote the previous deployment (`vercel rollback` / dashboard). Full rollback to Render: set the web project's `NEXT_PUBLIC_API_BASE_URL` and `AUTH_JWT_AUDIENCE` back to the Render API origin and redeploy; the Render services keep running unchanged.
