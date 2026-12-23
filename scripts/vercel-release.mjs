@@ -16,7 +16,16 @@ import fs from 'node:fs';
 const STATE = '.vercel-release.json';
 const command = process.argv[2];
 const need = name => { if (!process.env[name]) { console.error(`Missing ${name}`); process.exit(2); } return process.env[name]; };
-const vercel = (args, both = false) => { const r = spawnSync('npx', ['--yes', 'vercel', ...args], { encoding: 'utf8', shell: process.platform === 'win32' }); if (r.status !== 0) { console.error((r.stderr || r.stdout || '').split('\n').slice(-6).join('\n')); process.exit(r.status || 1); } return both ? `${r.stdout}\n${r.stderr}` : r.stdout.trim(); };
+// Arguments are fixed flags, URLs, deployment ids and commit metadata. Allow-list them so no shell metacharacter can
+// ever reach a shell. Windows needs a shell for the npx .cmd shim; there we pass ONE fully validated command string
+// (not an args array with shell:true, which is what Node warns about as DEP0190). Elsewhere no shell is used.
+const SAFE_ARG = /^[A-Za-z0-9@._:/=,+-]+$/;
+const run = args => {
+  for (const a of args) if (!SAFE_ARG.test(a)) { console.error('Refusing unsafe argument for the Vercel CLI.'); process.exit(2); }
+  const all = ['--yes', 'vercel', ...args];
+  return process.platform === 'win32' ? spawnSync('npx ' + all.join(' '), { encoding: 'utf8', shell: true }) : spawnSync('npx', all, { encoding: 'utf8' });
+};
+const vercel = (args, both = false) => { const r = run(args); if (r.status !== 0) { console.error((r.stderr || r.stdout || '').split('\n').slice(-6).join('\n')); process.exit(r.status || 1); } return both ? `${r.stdout}\n${r.stderr}` : r.stdout.trim(); };
 const git = (...a) => spawnSync('git', a, { encoding: 'utf8' }).stdout.trim();
 const load = () => JSON.parse(fs.readFileSync(STATE, 'utf8'));
 const save = s => fs.writeFileSync(STATE, JSON.stringify(s, null, 2));
