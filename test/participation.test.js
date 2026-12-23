@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';
 import { BSON, ObjectId } from 'mongodb';
 import { generateKeyPair, SignJWT } from 'jose';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/express-app.js';
 import { bearerAuthorization, createTokenVerifier } from '../src/authorization.js';
 import { createEventRepository } from '../src/event-repository.js';
 import { EventDataError } from '../src/event-model.js';

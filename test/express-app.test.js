@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/express-app.js';
 import { readConfig } from '../src/config.js';
 const baseEnv = { NODE_ENV: 'test', CLIENT_ORIGIN: 'http://localhost:3000' };
 test('environment validation', () => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/express-app.js';
 import { createEventRepository } from '../src/event-repository.js';
 
 const now = new Date('2030-01-01T00:00:00.000Z');

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPair, SignJWT } from 'jose';
 import { BSON, ObjectId } from 'mongodb';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/express-app.js';
 import { bearerAuthorization, createTokenVerifier } from '../src/authorization.js';
 import { createEventRepository } from '../src/event-repository.js';
 

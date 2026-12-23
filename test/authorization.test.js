@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPair, SignJWT } from 'jose';
 import { createTokenVerifier, readAuthConfig, bearerAuthorization, requireOwnership, trustedCreatorEmail } from '../src/authorization.js';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/express-app.js';
 
 const config = { issuer: 'http://127.0.0.1:3000', audience: 'http://127.0.0.1:5001' };
 test('creator email comes only from matching active session and account records', async () => {
